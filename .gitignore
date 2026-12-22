@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env*
+!.env.example
+freegamealert/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+reports/
+test-results/
+playwright-report/
+*.log
