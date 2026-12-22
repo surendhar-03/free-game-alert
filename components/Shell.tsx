@@ -13,8 +13,10 @@ import {
   Sun,
   Moon,
   House,
+  Eye,
   Download,
 } from "lucide-react";
+import { ReturnPrompt } from "./Collection";
 import { Toaster } from "sonner";
 import { demo } from "@/lib/core";
 
@@ -38,7 +40,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 }
 const nav = [
   ["/", "Home", House],
-  ["/games", "Free games", Gamepad2],
+  ["/deals", "Deals", Gamepad2],
+  ["/watchlist", "Watchlist", Eye],
   ["/library", "Library", LibraryBig],
   ["/notifications", "Alerts", Bell],
   ["/settings", "Settings", Settings],
@@ -153,12 +156,14 @@ function Frame({ children }: { children: React.ReactNode }) {
         id="main"
         className="wrap"
       >
+        <ReturnPrompt />
         {children}
       </motion.main>
       <footer className="wrap row">
         <span>© FreeGameAlert</span>
         <Link href="/about">About</Link>
         <Link href="/privacy">Privacy</Link>
+        <Link href="/disclosure">Disclosure</Link>
         <Link href="/terms">Terms</Link>
         {install && (
           <button

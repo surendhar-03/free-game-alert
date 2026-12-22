@@ -1,4 +1,4 @@
-import Feed from "@/components/Feed";
+import { Collection } from "@/components/Collection";
 export default function Library() {
-  return <Feed library />;
+  return <Collection />;
 }

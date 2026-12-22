@@ -1,110 +1,66 @@
 "use client";
-import { AnimatePresence, motion } from "motion/react";
-import { Story, Counter, celebrate, SymbolArt } from "./Effects";
-import { useState, useContext, useEffect } from "react";
-import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Dialog } from "radix-ui";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BellRing,
-  CalendarPlus,
-  Check,
-  Clock3,
-  Gift,
-  Search,
-  X,
-} from "lucide-react";
-import { toast } from "sonner";
-import { api, money, useData } from "@/lib/client";
-import {
-  demo,
-  stores,
-  left,
-  windowMs,
-  type Game,
-  type Prefs,
-} from "@/lib/core";
-import { countdown } from "@/lib/time";
-import { Signed } from "./Shell";
+import { ArrowRight, BellRing, Clock3, Search } from "lucide-react";
+import { Story, Counter, SymbolArt } from "./Effects";
 import { Button } from "./ui/button";
-function Cover({ game: g }: { game: Game }) {
-  return (
-    <motion.div layoutId={g.id} className="cover">
-      <Image fill unoptimized src={g.image_url || "/hero.webp"} alt="" />
-    </motion.div>
-  );
-}
+import { useMarket } from "./Collection";
+import { useData, money } from "@/lib/client";
+import { demo, stores, left, windowMs } from "@/lib/core";
+import { current, type Offer, type Shop } from "@/lib/catalog";
+import { countdown } from "@/lib/time";
+import { usePathname } from "next/navigation";
 export default function Feed({
   home = false,
-  library = false,
+  shop,
 }: {
   home?: boolean;
-  library?: boolean;
+  shop?: Shop;
 }) {
-  const signed = useContext(Signed),
-    client = useQueryClient();
-  const prefs = useData<Prefs>("settings", signed);
-  const games = useData<Game[]>(
-    "games?region=" + (prefs.data?.region || "IN"),
-    !library,
-  );
-  const claims = useData<Game[]>("library", signed);
-  const [selected, select] = useState<Game>();
-  const [platform, filter] = useState("all"),
+  const { signed, region, currency, params, ready } = useMarket();
+  const path = usePathname();
+  const [kind, choose] = useState(
+      path === "/games" ? "Free to keep" : "All deals",
+    ),
     [search, find] = useState(""),
-    [sort, order] = useState("soon");
+    [sort, order] = useState("Featured"),
+    [cut, discount] = useState(""),
+    [cap, price] = useState(""),
+    [genre, setGenre] = useState(""),
+    [soon, limit] = useState(false);
   const [now, tick] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => tick(Date.now()), 1000);
-    return () => clearInterval(id);
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
-  const saved = claims.data || [],
-    has = (g: Game) => saved.some((x) => x.id === g.id);
-  const mutation = useMutation({
-    mutationFn: ({ g, remove }: { g: Game; remove: boolean }) =>
-      api("games/" + g.id + "/claim", remove ? "DELETE" : "POST"),
-    onMutate: async ({ g, remove }) => {
-      await client.cancelQueries({ queryKey: ["library"] });
-      client.setQueryData(
-        ["library"],
-        remove ? saved.filter((x) => x.id !== g.id) : [g, ...saved],
-      );
-      return saved;
-    },
-    onError: (_, __, previous) => {
-      client.setQueryData(["library"], previous);
-      toast.error("Could not update library");
-    },
-    onSuccess: (_, v) => {
-      if (!v.remove) void celebrate();
-      toast.success(v.remove ? "Removed from library" : "Added to library");
-      select(undefined);
-    },
-    onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
-  });
-  const query = library ? claims : games;
-  const all = (query.data || []).filter(
-    (g) => library || left(g.free_end, now) > 0,
+  const query = useData<Offer[]>("deals" + params, ready);
+  const all = (query.data || []).filter((o) => !now || current(o, now));
+  const genres = [...new Set(all.flatMap((o) => o.game.genres))];
+  const filtered = all.filter(
+    (o) =>
+      (!shop || o.platform === shop) &&
+      (kind === "All deals" ||
+        (kind === "Discounts") === (o.deal_type === "discount")) &&
+      o.game.title.toLowerCase().includes(search.toLowerCase()) &&
+      (!genre || o.game.genres.includes(genre)) &&
+      (!soon || left(o.ends_at, now) <= windowMs) &&
+      (!cap || o.sale_price <= Number(cap)) &&
+      o.discount_percent >= Number(cut),
   );
-  const shown = all
-    .filter(
-      (g) =>
-        (platform === "all" || platform === g.platform) &&
-        g.title.toLowerCase().includes(search.toLowerCase()) &&
-        (sort !== "ending" || left(g.free_end, now) <= windowMs),
-    )
-    .sort((a, b) =>
-      sort === "name"
-        ? a.title.localeCompare(b.title)
-        : left(a.free_end, now) - left(b.free_end, now),
-    );
-  const totals: Record<string, number> = {};
-  for (const g of saved)
-    if (g.original_price)
-      totals[g.currency] = (totals[g.currency] || 0) + g.original_price;
+  const best = new Map<string, Offer>();
+  for (const o of filtered)
+    if (!best.has(o.game_id) || best.get(o.game_id)!.sale_price > o.sale_price)
+      best.set(o.game_id, o);
+  const shown = [...best.values()].sort((a, b) =>
+    sort === "Lowest price"
+      ? a.sale_price - b.sale_price
+      : sort === "Best discount"
+        ? b.discount_percent - a.discount_percent
+        : sort === "Ending soonest"
+          ? left(a.ends_at, now) - left(b.ends_at, now)
+          : 0,
+  );
   return (
     <>
       {home && <Story />}
@@ -123,20 +79,21 @@ export default function Feed({
           </picture>
           <div className="pitch">
             <small>
-              <i /> {demo ? "DEMO PREVIEW" : "GIVEAWAY TRACKER"}
+              <i /> {demo ? "DEMO PREVIEW" : "PC GAME DEALS"}
             </small>
             <h1>
-              Never miss a<br />
-              <em>free game.</em>
+              Find your next
+              <br />
+              <em>great deal.</em>
             </h1>
             <p>
-              Get notified when paid PC games go free on Epic Games, Steam and
-              GOG.
+              Compare PC game prices, claim free games and get alerts when
+              prices drop.
             </p>
             <div className="row">
               <Button asChild>
                 <Link href={signed ? "/onboarding" : "/login"}>
-                  <BellRing /> Get free alerts
+                  <BellRing /> Set up alerts
                 </Link>
               </Button>
               <Link className="more" href="#how">
@@ -146,34 +103,58 @@ export default function Feed({
           </div>
         </section>
       )}
+
       <div className="heading row">
-        {home ? (
-          <h2>
-            <Gift /> Free right now <Counter value={all.length} />
-          </h2>
-        ) : (
-          <h1>{library ? "My library" : "Free games"}</h1>
-        )}
+        <h1 className="dealtitle">
+          {home
+            ? "Featured deals"
+            : shop
+              ? stores[shop] + " deals"
+              : "All deals"}
+        </h1>
         {home && (
-          <Link className="more" href="/games">
-            View all games <ArrowRight />
+          <Link className="more" href="/deals">
+            View all deals <ArrowRight />
           </Link>
         )}
       </div>
-      {library && (
-        <p>
-          You have saved{" "}
-          {Object.entries(totals)
-            .map(([c, v]) => money(v, c))
-            .join(" + ") || "$0"}{" "}
-          in listed prices.
-        </p>
+      <div className="row stats">
+        <span>
+          <Counter value={all.filter((o) => !o.sale_price).length} /> Free now
+        </span>
+        <span>
+          <Counter value={all.filter((o) => o.sale_price > 0).length} />{" "}
+          Discounts today
+        </span>
+        <span>
+          {region} · {currency}
+        </span>
+        {demo && <span>Demo · Sample prices only</span>}
+      </div>
+      {!home && (
+        <div className="row filters shoplinks">
+          <Link href="/deals" aria-current={!shop ? "page" : undefined}>
+            All stores
+          </Link>
+          {Object.entries(stores).map(([k, v]) => (
+            <Link
+              href={"/platform/" + k}
+              aria-current={shop === k ? "page" : undefined}
+              key={k}
+            >
+              {v}
+            </Link>
+          ))}
+          <Link href="/platform/prime">Prime · Coming soon</Link>
+        </div>
       )}
-      {demo && (
-        <p className="note">
-          Demo listings · Sample prices and platforms, no active offers implied.
-        </p>
-      )}
+      <div className="row filters">
+        {["All deals", "Free to keep", "Discounts"].map((k) => (
+          <button key={k} aria-pressed={kind === k} onClick={() => choose(k)}>
+            {k}
+          </button>
+        ))}
+      </div>
       {!home && (
         <div className="row tools">
           <label>
@@ -186,177 +167,130 @@ export default function Feed({
             />
           </label>
           <select
-            aria-label="Sort and filter"
+            aria-label="Sort deals"
             value={sort}
             onChange={(e) => order(e.target.value)}
           >
-            <option value="soon">Ending soonest</option>
-            <option value="name">Title A–Z</option>
-            <option value="ending">Ends within 48h</option>
+            {[
+              "Featured",
+              "Best discount",
+              "Lowest price",
+              "Ending soonest",
+            ].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
           </select>
+          <input
+            aria-label="Minimum discount"
+            type="number"
+            min="0"
+            max="100"
+            placeholder="Min % off"
+            value={cut}
+            onChange={(e) => discount(e.target.value)}
+          />
+          <input
+            aria-label="Max price"
+            type="number"
+            min="0"
+            step=".01"
+            placeholder={"Max " + currency}
+            value={cap}
+            onChange={(e) => price(e.target.value)}
+          />
+          {!!genres.length && (
+            <select
+              aria-label="Genre"
+              value={genre}
+              onChange={(e) => setGenre(e.target.value)}
+            >
+              <option value="">All genres</option>
+              {genres.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          )}
+          <button aria-pressed={soon} onClick={() => limit(!soon)}>
+            Ending soon
+          </button>
         </div>
       )}
-      <div className="row filters">
-        {Object.entries({ all: "All games", ...stores }).map(([key, value]) => (
-          <button
-            key={key}
-            aria-pressed={platform === key}
-            onClick={() => filter(key)}
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-      {query.isPending ? (
-        <div className="gridCards" role="status" aria-label="Loading">
+      {query.isError ? (
+        <button onClick={() => query.refetch()}>
+          Unable to load deals. Retry
+        </button>
+      ) : query.isPending ? (
+        <div className="gridCards">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="skeleton" />
+            <div className="skeleton" key={i} />
           ))}
         </div>
-      ) : query.isError ? (
-        <button onClick={() => query.refetch()}>
-          Could not load games. Retry
-        </button>
       ) : !shown.length ? (
         <section className="panel" role="status">
           <SymbolArt />
-          {library && !saved.length
-            ? "Mark a game as claimed to start your library."
-            : "No games match right now."}
+          No games match your filters in {region} / {currency}.{" "}
+          {demo && "Demo offers use US / USD."}
         </section>
       ) : (
         <div className="gridCards">
-          <AnimatePresence>
-            {shown.slice(0, home ? 3 : undefined).map((g, index) => {
-              const remaining = left(g.free_end, now);
-              return (
-                <motion.button
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  whileHover={{ y: -5 }}
-                  whileTap={{ scale: 0.98 }}
-                  transition={{
-                    duration: 0.2,
-                    delay: Math.min(index, 4) * 0.035,
-                  }}
-                  onPointerMove={(e) => {
-                    if (e.pointerType === "mouse") {
-                      const el = e.currentTarget,
-                        r = el.getBoundingClientRect();
-                      el.style.setProperty(
-                        "--glow",
-                        "translate(" +
-                          (e.clientX - r.left - 110) +
-                          "px," +
-                          (e.clientY - r.top - 110) +
-                          "px)",
-                      );
-                    }
-                  }}
-                  className={"card " + (remaining < windowMs ? "urgent" : "")}
-                  key={g.id}
-                  onClick={() => select(g)}
-                >
-                  <Cover game={g} />
-                  <span className="badge">
-                    {has(g) ? "✓ Claimed" : demo ? "Sample" : "Free"}
-                  </span>
-                  <div className="info">
-                    <small>{stores[g.platform]}</small>
-                    <h3>{g.title}</h3>
-                    <div className="row">
-                      <span className="timer">
-                        <Clock3 />
-                        <motion.span
-                          key={Number.isFinite(remaining) ? remaining : 0}
-                          initial={{ opacity: 0.72 }}
-                          animate={{ opacity: 1 }}
-                        >
-                          {countdown(remaining)}
-                        </motion.span>
-                      </span>
-                      {g.original_price && (
-                        <s>{money(g.original_price, g.currency)}</s>
-                      )}
-                      <strong>Free</strong>
-                    </div>
+          {shown.slice(0, home ? 3 : undefined).map((o) => {
+            const other = all
+              .filter(
+                (x) => x.game_id === o.game_id && x.platform !== o.platform,
+              )
+              .sort((a, b) => a.sale_price - b.sale_price);
+            const remaining = left(o.ends_at, now);
+            return (
+              <Link
+                className={"card " + (remaining < windowMs ? "urgent" : "")}
+                key={o.game_id}
+                href={"/game/" + o.game.slug}
+              >
+                <div className="cover">
+                  <Image
+                    fill
+                    unoptimized
+                    src={o.game.image_url || "/hero.webp"}
+                    alt=""
+                  />
+                </div>
+                <span className="badge">
+                  {o.sale_price
+                    ? "−" + o.discount_percent + "%"
+                    : "Free to keep"}
+                </span>
+                <div className="info">
+                  <small>{stores[o.platform]}</small>
+                  <h3>{o.game.title}</h3>
+                  <div className="row">
+                    <span className="timer">
+                      <Clock3 />
+                      {countdown(remaining)}
+                    </span>
+                    {o.normal_price !== null && (
+                      <s>{money(o.normal_price, currency)}</s>
+                    )}
+                    <strong>
+                      {o.sale_price ? money(o.sale_price, currency) : "Free"}
+                    </strong>
                   </div>
-                </motion.button>
-              );
-            })}
-          </AnimatePresence>
+                  <p className="hint">
+                    {other.length
+                      ? "Also on " +
+                        other.length +
+                        " other " +
+                        (other.length === 1 ? "store" : "stores") +
+                        " from " +
+                        money(other[0].sale_price, currency) +
+                        " →"
+                      : "View deal →"}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
-      <Dialog.Root
-        open={!!selected}
-        onOpenChange={(open) => {
-          if (!open) select(undefined);
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="overlay" />
-          {selected && (
-            <Dialog.Content className="dialog" data-lenis-prevent>
-              <Dialog.Close className="close" aria-label="Close">
-                <X />
-              </Dialog.Close>
-              <Cover game={selected} />
-              <div className="info">
-                <small>
-                  {stores[selected.platform]} ·{" "}
-                  {selected.original_price
-                    ? money(selected.original_price, selected.currency)
-                    : "Price unknown"}
-                </small>
-                <Dialog.Title>{selected.title}</Dialog.Title>
-                <Dialog.Description>{selected.description}</Dialog.Description>
-                <p>
-                  {selected.free_end
-                    ? "Ends " + new Date(selected.free_end).toLocaleString()
-                    : "End date unknown"}
-                </p>
-                <div className="row">
-                  <Button asChild>
-                    <a
-                      href={selected.store_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {demo ? "View on Steam" : "Claim now"} <ArrowUpRight />
-                    </a>
-                  </Button>
-                  <button
-                    disabled={
-                      mutation.isPending || (signed && claims.isPending)
-                    }
-                    onClick={() =>
-                      signed
-                        ? mutation.mutate({
-                            g: selected,
-                            remove: has(selected),
-                          })
-                        : location.assign(location.origin + "/login")
-                    }
-                  >
-                    <Check />
-                    {has(selected) ? "Remove from library" : "Mark as claimed"}
-                  </button>
-                  {selected.free_end && (
-                    <a
-                      className="btn"
-                      href={"/api/calendar/" + selected.id + ".ics"}
-                    >
-                      <CalendarPlus /> Add to calendar
-                    </a>
-                  )}
-                </div>
-              </div>
-            </Dialog.Content>
-          )}
-        </Dialog.Portal>
-      </Dialog.Root>
       {home && (
         <>
           <div className="stores">
@@ -379,7 +313,7 @@ export default function Feed({
               {[
                 "Pick your stores",
                 "Choose your alerts",
-                "Claim before it ends",
+                "Compare and claim",
               ].map((t, i) => (
                 <article key={t}>
                   <small>0{i + 1}</small>
@@ -389,7 +323,7 @@ export default function Feed({
                       [
                         "Select your region and the platforms you use.",
                         "Get a message by email, push, Discord or Telegram.",
-                        "Follow the offer link and save the game in your library.",
+                        "Open a store and confirm your claim or purchase when you return.",
                       ][i]
                     }
                   </p>

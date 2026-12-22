@@ -1,43 +1,23 @@
-import { demo, defaults, type Game } from "./core";
+import { demo, defaults } from "./core";
 import { useQuery } from "@tanstack/react-query";
-export const seed: Game[] = [
-  "Hollow Knight",
-  "Hades",
-  "Celeste",
-  "Dead Cells",
-  "Stardew Valley",
-  "Transistor",
-].map((title, i) => {
-  const id = String([367520, 1145360, 504230, 588650, 413150, 237930][i]);
-  return {
-    title,
-    id,
-    image_url: "/" + id + ".jpg",
-    store_url: "https://store.steampowered.com/app/" + id,
-    description:
-      "Sample listing for exploring the library. No current giveaway is implied.",
-    original_price: [14.99, 24.99, 19.99, 24.99, 14.99, 19.99][i],
-    currency: "USD",
-    platform: (["epic", "steam", "gog"] as const)[i % 3],
-    free_end: null,
-  };
-});
+import type { Target, Product } from "./catalog";
+import { samples } from "./demo";
 export type Notice = {
   id: string;
-  game: Game;
+  game: Product;
   type: string;
   is_read: boolean;
   sent_via: string[];
   sent_at: string;
 };
 function sample(path: string, method: string, body: unknown) {
-  const key = "fga-demo";
+  const key = "fga-demo-v2";
   const state = JSON.parse(localStorage.getItem(key) || "null") ?? {
-    settings: defaults,
-    library: [],
+    settings: { ...defaults, region: "US", currency: "USD" },
+    watchlist: [],
     notifications: [
       {
-        game: seed[0],
+        game: samples[0].game,
         id: "1",
         type: "Example alert",
         is_read: false,
@@ -53,15 +33,20 @@ function sample(path: string, method: string, body: unknown) {
   if (path === "export") return state;
   if (path === "test" || path.startsWith("push"))
     throw Error("Delivery requires a live account");
-  if (path.startsWith("games?")) return seed;
+
   if (method !== "GET") {
     if (path === "settings") state.settings = body;
     if (path === "notifications") state.notifications[0].is_read = true;
-    if (path.endsWith("/claim")) {
-      const id = path.split("/")[1];
-      state.library = state.library.filter((g: Game) => g.id !== id);
+    if (path === "watchlist") {
+      const t = body as Target;
+      state.watchlist = state.watchlist.filter(
+        (w: Target) => w.game_id !== t.game_id,
+      );
       if (method === "POST")
-        state.library.unshift(seed.find((g) => g.id === id));
+        state.watchlist.push({
+          ...t,
+          game: samples.find((o) => o.game_id === t.game_id)?.game,
+        });
     }
     localStorage.setItem(key, JSON.stringify(state));
   }
@@ -72,7 +57,13 @@ export async function api<T>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  if (demo) return sample(path, method, body);
+  if (demo && path === "account") {
+    await fetch("/api/reset", { method: "DELETE" });
+  }
+  if (demo && path === "export")
+    return { ...sample(path, method, body), library: await api("library") };
+  if (demo && !/^(pending|library|deals|games|admin)/.test(path))
+    return sample(path, method, body);
   const res = await fetch("/api/" + path, {
     method,
     body: body ? JSON.stringify(body) : undefined,

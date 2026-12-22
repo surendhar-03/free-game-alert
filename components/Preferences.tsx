@@ -123,18 +123,42 @@ function Form({ initial, setup }: { initial: Prefs; setup: boolean }) {
             ))}
             <p>Prime Gaming · Coming soon</p>
             <label>
-              Epic region
+              Region
               <select
                 value={p.region}
                 onChange={(e) =>
-                  set({ ...p, region: regions.parse(e.target.value) })
+                  set({
+                    ...p,
+                    region: regions.parse(e.target.value),
+                    currency: e.target.value === "US" ? "USD" : "INR",
+                  })
                 }
               >
-                {regions.options.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
+                {regions.options
+                  .filter((r) => ["US", "IN"].includes(r))
+                  .map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
               </select>
             </label>
+            <label>
+              Currency
+              <select
+                value={p.currency}
+                onChange={(e) =>
+                  set({
+                    ...p,
+                    currency: e.target.value === "USD" ? "USD" : "INR",
+                  })
+                }
+              >
+                <option>USD</option>
+                <option>INR</option>
+              </select>
+            </label>
+            <p>
+              Only exact market matches are shown. Demo listings use US / USD.
+            </p>
           </>
         )}
         {(!setup || step === 1) && (
@@ -249,7 +273,7 @@ function Form({ initial, setup }: { initial: Prefs; setup: boolean }) {
                 if (setup) {
                   await celebrate();
                   setTimeout(
-                    () => location.assign(location.origin + "/games"),
+                    () => location.assign(location.origin + "/deals"),
                     900,
                   );
                 }

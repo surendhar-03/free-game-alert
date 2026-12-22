@@ -7,9 +7,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   ),
-  title: "FreeGameAlert — Free PC game alerts",
+  title: "FreeGameAlert — PC game deals and giveaways",
   description:
-    "Discover limited-time PC game giveaways and get alerts before offers end.",
+    "Compare PC game prices and giveaways and get alerts before offers end.",
   manifest: "/manifest.json",
   icons: { icon: "/icons/icon-192.png" },
   openGraph: { images: ["/hero.webp"] },

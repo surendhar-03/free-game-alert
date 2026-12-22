@@ -1,18 +1,11 @@
+import { market } from "./market";
 import "server-only";
 import { z } from "zod";
 import { admin, server } from "./db/server";
-import {
-  demo,
-  channels,
-  settings,
-  defaults,
-  regions,
-  platforms,
-  windowMs,
-} from "./model";
+import { demo, channels, settings, defaults } from "./model";
 import { device, endpoint } from "./notifications/push";
 import { token } from "./notifications/email";
-import { active, providers, run } from "./notifications";
+import { providers, run } from "./notifications";
 const buckets = new Map<string, number>();
 let minute = 0;
 const json = Response.json.bind(Response);
@@ -21,7 +14,9 @@ const ical = (date: string) =>
   new Date(date).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
 export async function api(req: Request) {
   const { pathname, searchParams: q, origin } = new URL(req.url);
-  const path = pathname.slice(5),
+  const path = pathname.startsWith("/go/")
+      ? pathname.slice(1)
+      : pathname.slice(5),
     method = req.method,
     get = method === "GET",
     post = method === "POST",
@@ -53,6 +48,8 @@ export async function api(req: Request) {
       console.error(JSON.stringify({ source: "client", name }));
       return json({ ok: true });
     }
+    const answer = await market(req, path);
+    if (answer) return answer;
     if (demo)
       return get && path === "health" ? json({ mode: "demo" }) : fail(401);
     if (get && path.startsWith("cron/")) {
@@ -98,33 +95,19 @@ export async function api(req: Request) {
       return new Response("Email alerts disabled.");
     }
     if (get && path === "health") {
-      await admin().from("free_games").select("id").limit(1).throwOnError();
+      await admin().from("offers").select("id").limit(1).throwOnError();
       return json({ ok: true });
-    }
-    if (get && path === "games") {
-      let query = active().in("region", [
-        "GLOBAL",
-        regions.parse(q.get("region") || "IN"),
-      ]);
-      if (q.has("platform"))
-        query = query.eq("platform", platforms.parse(q.get("platform")));
-      if (q.get("expiring") === "true")
-        query = query.lte(
-          "free_end",
-          new Date(Date.now() + windowMs).toISOString(),
-        );
-      return json((await query.throwOnError()).data);
     }
     if (get && /^calendar\/[^/]+\.ics$/.test(path)) {
       const id = z.uuid().parse(path.slice(9, -4));
       const { data: g } = await admin()
-        .from("free_games")
-        .select("*")
+        .from("offers")
+        .select("*,game:games(title)")
         .eq("id", id)
         .maybeSingle()
         .throwOnError();
-      if (!g?.free_end) return fail(404);
-      const title = String(g.title).replace(/[\r\n,;\\]/g, " ");
+      if (!g?.ends_at) return fail(404);
+      const title = String(g.game?.title).replace(/[\r\n,;\\]/g, " ");
       return new Response(
         [
           "BEGIN:VCALENDAR",
@@ -133,7 +116,7 @@ export async function api(req: Request) {
           "BEGIN:VEVENT",
           "UID:" + id + "@freegamealert",
           "DTSTAMP:" + ical(new Date().toISOString()),
-          "DTSTART:" + ical(g.free_end),
+          "DTSTART:" + ical(g.ends_at),
           "SUMMARY:Offer ends - " + title,
           "URL:" + g.store_url,
           "END:VEVENT",
@@ -186,44 +169,27 @@ export async function api(req: Request) {
       } else if (!get) return fail(405);
       return json(await preferences());
     }
-    if (get && path === "library")
+    if (get && path === "notifications") {
+      const rows = (
+        await db
+          .from("notifications")
+          .select("*,offer:offers(game:games(*))")
+          .eq("user_id", user_id)
+          .order("sent_at", { ascending: false })
+          .throwOnError()
+      ).data;
       return json(
-        (
-          await db
-            .from("claimed_games")
-            .select("game:free_games(*)")
-            .eq("user_id", user_id)
-            .order("claimed_at", { ascending: false })
-            .throwOnError()
-        ).data.map((r) => r.game),
+        rows.map((n) => ({ ...n, game: n.offer.game, is_read: !!n.read_at })),
       );
-    if (get && path === "notifications")
-      return json(
-        (
-          await db
-            .from("notifications")
-            .select("*,game:free_games(*)")
-            .eq("user_id", user_id)
-            .order("sent_at", { ascending: false })
-            .throwOnError()
-        ).data,
-      );
+    }
     if (patch && path === "notifications") {
       const { id } = z.strictObject({ id: z.uuid() }).parse(await body());
       await db
         .from("notifications")
-        .update({ is_read: true })
+        .update({ read_at: new Date().toISOString() })
         .eq("user_id", user_id)
         .eq("id", id)
         .throwOnError();
-    } else if ((post || del) && /^games\/[^/]+\/claim$/.test(path)) {
-      const game_id = z.uuid().parse(path.split("/")[1]);
-      const table = db.from("claimed_games");
-      await (
-        post
-          ? table.upsert({ user_id, game_id })
-          : table.delete().match({ user_id, game_id })
-      ).throwOnError();
     } else if (path === "push/subscribe" && (post || del)) {
       const raw = await body();
       if (post)
@@ -253,7 +219,15 @@ export async function api(req: Request) {
         JSON.stringify({
           email: user.email,
           settings: await preferences(),
-          claims: await read("claimed_games"),
+          library: await read("library_items"),
+          watchlist: await read("watchlist"),
+          clicks: (
+            await admin()
+              .from("click_events")
+              .select("*")
+              .eq("user_id", user_id)
+              .throwOnError()
+          ).data,
           history: await read("notifications"),
           devices: await read("push_subscriptions"),
         }),
