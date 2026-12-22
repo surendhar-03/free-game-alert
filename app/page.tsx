@@ -1,1 +1,2 @@
-export default function Page(){return <main>FreeGameAlert · Prime Gaming coming soon</main>}
+import Feed from '@/components/Feed'
+export default function Home(){return <Feed home/>}
