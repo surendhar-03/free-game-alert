@@ -1,1 +1,1 @@
-export {GET,PATCH as POST} from '../settings/route'
+export {api as POST,api as GET} from '@/lib/api'
