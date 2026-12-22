@@ -1,0 +1,28 @@
+name: Verify
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_DEMO: 'true'
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3310
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run scan
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm start -- -p 3310 &
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:3310/api/health
+          npm run e2e

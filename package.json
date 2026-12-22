@@ -10,7 +10,9 @@
     "lint": "eslint app components lib tests proxy.ts",
     "test": "vitest run tests/unit",
     "e2e": "playwright test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "demo": "node scripts/demo.mjs",
+    "scan": "node scripts/scan.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
