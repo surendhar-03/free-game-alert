@@ -1,3 +1,9 @@
+if (
+  !process.env.NEXT_PUBLIC_APP_URL &&
+  process.env.VERCEL_PROJECT_PRODUCTION_URL
+)
+  process.env.NEXT_PUBLIC_APP_URL =
+    "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const { z } = require("zod");
 if (process.env.NEXT_PUBLIC_DEMO !== "true") {
   const key = z.string().min(1);
@@ -11,9 +17,6 @@ if (process.env.NEXT_PUBLIC_DEMO !== "true") {
       NEXT_PUBLIC_VAPID_PUBLIC_KEY: key,
       VAPID_PRIVATE_KEY: key,
       VAPID_SUBJECT: key,
-      RESEND_API_KEY: key.refine((s) => !s.includes("your_")),
-      EMAIL_FROM: key,
-      TELEGRAM_BOT_TOKEN: key,
       ADMIN_USER_ID: z.union([z.literal(""), z.uuid()]).optional(),
       DIRECT_FEEDS: z
         .string()
@@ -29,6 +32,14 @@ if (process.env.NEXT_PUBLIC_DEMO !== "true") {
     );
 }
 module.exports = {
+  env: {
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_EMAIL_ENABLED: String(
+      !!process.env.EMAIL_FROM &&
+        /^re_[\w-]{20,}$/.test(process.env.RESEND_API_KEY || ""),
+    ),
+    NEXT_PUBLIC_TELEGRAM_ENABLED: String(!!process.env.TELEGRAM_BOT_TOKEN),
+  },
   poweredByHeader: false,
   devIndicators: false,
   turbopack: { root: __dirname },

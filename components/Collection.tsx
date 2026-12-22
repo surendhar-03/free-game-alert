@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, money, useData } from "@/lib/client";
-import { demo, stores, type Prefs } from "@/lib/core";
+import { stores } from "@/lib/core";
 import {
   compare,
   hit,
@@ -15,19 +15,6 @@ import {
 } from "@/lib/catalog";
 import { celebrate, SymbolArt } from "./Effects";
 import { Signed } from "./Shell";
-export function useMarket() {
-  const signed = useContext(Signed);
-  const prefs = useData<Prefs>("settings", signed);
-  const region = prefs.data?.region || (demo ? "US" : "IN"),
-    currency = prefs.data?.currency || (demo ? "USD" : "INR");
-  return {
-    region,
-    currency,
-    signed,
-    ready: !signed || !!prefs.data,
-    params: "?region=" + region + "&currency=" + currency,
-  };
-}
 export function ReturnPrompt() {
   const signed = useContext(Signed),
     q = useData<Pending | null>("pending", signed),

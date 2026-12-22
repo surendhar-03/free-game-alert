@@ -140,6 +140,16 @@ export async function api(req: Request) {
     } = await db.auth.getUser();
     if (!user) return fail(401);
     const user_id = user.id;
+    if (post && path === "onboarding") {
+      await admin()
+        .from("profiles")
+        .upsert(
+          { user_id, onboarded_at: new Date().toISOString() },
+          { onConflict: "user_id" },
+        )
+        .throwOnError();
+      return json({ ok: true });
+    }
     const body = async () => {
       if (!req.headers.get("content-type")?.includes("application/json"))
         throw new SyntaxError();
@@ -222,6 +232,7 @@ export async function api(req: Request) {
         JSON.stringify({
           email: user.email,
           settings: await preferences(),
+          profile: await read("profiles"),
           library: await read("library_items"),
           watchlist: await read("watchlist"),
           clicks: (

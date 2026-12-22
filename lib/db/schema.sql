@@ -2,7 +2,7 @@
 -- Preserve v1 notifications and runs. Old claims cannot establish click provenance.
 begin;
 do $$ begin
- if to_regclass('public.free_games') is not null and to_regclass('public.offers') is null then
+ if to_regclass('public.notifications') is not null and to_regclass('public.scraper_runs') is not null and to_regclass('public.claimed_games') is not null and to_regclass('public.free_games') is not null and to_regclass('public.offers') is null then
  alter table notifications rename to legacy_notifications;
  alter table scraper_runs rename to legacy_scraper_runs;
  revoke all on legacy_notifications,legacy_scraper_runs,free_games,claimed_games from anon,authenticated;
@@ -133,4 +133,20 @@ begin
 end $$;
 revoke execute on function publish_snapshot(text,text,timestamptz,jsonb) from public,anon,authenticated;
 grant execute on function publish_snapshot(text,text,timestamptz,jsonb) to service_role;
+commit;
+
+-- Migration 004. Supabase Auth owns emails and identities. Keep only private app metadata here.
+begin;
+create table public.profiles(
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ last_login_at timestamptz, onboarded_at timestamptz
+);
+alter table public.profiles enable row level security;
+revoke all on public.profiles from public,anon,authenticated;
+grant select on public.profiles to authenticated;
+grant all on public.profiles to service_role;
+-- The signed-in owner can see their profile. Only the authenticated server callback writes it.
+create policy profile_owner on public.profiles for select to authenticated using(auth.uid()=user_id);
+insert into public.profiles(user_id,onboarded_at) select user_id,now() from public.user_settings;
 commit;

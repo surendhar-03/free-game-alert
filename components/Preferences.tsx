@@ -10,7 +10,6 @@ import {
   stores,
   platforms,
   settings,
-  regions,
   channels,
   type Prefs,
 } from "@/lib/model";
@@ -45,6 +44,7 @@ function Form({ initial, setup }: { initial: Prefs; setup: boolean }) {
         "Enter a numeric Telegram chat ID and a valid discord.com webhook, or leave them empty.",
       );
     const saved = await api<Prefs>("settings", "PATCH", p);
+    if (setup && !demo) await api("onboarding", "POST");
     client.setQueryData(["settings"], saved);
   }
   function toggle(
@@ -89,6 +89,15 @@ function Form({ initial, setup }: { initial: Prefs; setup: boolean }) {
       {setup && (
         <>
           <p>Step {step + 1} of 3</p>
+          <p>
+            {
+              [
+                "Browse every store in Deals. Pick the stores you want alerts for below. Your choices only affect notifications.",
+                "Open a game to compare offers. Set a price target in Price watch, then choose how to receive alerts here.",
+                "Use Get deal to visit the store. When you return, confirm your purchase or claim to add it to your library. Browser alerts are optional.",
+              ][step]
+            }
+          </p>
           <div className="track">
             <motion.div animate={{ scaleX: (step + 1) / 3 }} />
           </div>
@@ -122,61 +131,27 @@ function Form({ initial, setup }: { initial: Prefs; setup: boolean }) {
               </label>
             ))}
             <p>Prime Gaming · Coming soon</p>
-            <label>
-              Region
-              <select
-                value={p.region}
-                onChange={(e) =>
-                  set({
-                    ...p,
-                    region: regions.parse(e.target.value),
-                    currency: e.target.value === "US" ? "USD" : "INR",
-                  })
-                }
-              >
-                {regions.options
-                  .filter((r) => ["US", "IN"].includes(r))
-                  .map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              Currency
-              <select
-                value={p.currency}
-                onChange={(e) =>
-                  set({
-                    ...p,
-                    currency: e.target.value === "USD" ? "USD" : "INR",
-                  })
-                }
-              >
-                <option>USD</option>
-                <option>INR</option>
-              </select>
-            </label>
-            <p>
-              Only exact market matches are shown. Demo listings use US / USD.
-            </p>
           </>
         )}
         {(!setup || step === 1) && (
           <>
             <h3>Notifications</h3>
-            {toggle("email_enabled", "Email alerts")}
+            {(demo || process.env.NEXT_PUBLIC_EMAIL_ENABLED === "true") &&
+              toggle("email_enabled", "Email alerts")}
             {toggle("expiry_reminders", "Remind me within 48 hours")}
             {toggle("digest_enabled", "Weekly digest")}
-            <label>
-              Telegram chat ID
-              <input
-                disabled={demo}
-                value={p.telegram_chat_id || ""}
-                onChange={(e) =>
-                  set({ ...p, telegram_chat_id: e.target.value || null })
-                }
-              />
-            </label>
+            {(demo || process.env.NEXT_PUBLIC_TELEGRAM_ENABLED === "true") && (
+              <label>
+                Telegram chat ID
+                <input
+                  disabled={demo}
+                  value={p.telegram_chat_id || ""}
+                  onChange={(e) =>
+                    set({ ...p, telegram_chat_id: e.target.value || null })
+                  }
+                />
+              </label>
+            )}
             <label>
               Discord webhook
               <input
@@ -190,12 +165,14 @@ function Form({ initial, setup }: { initial: Prefs; setup: boolean }) {
               />
             </label>
             <p>
-              Start the Telegram bot first. Clear a destination to stop that
-              channel. Tests save these preferences.
+              Clear a destination to stop that channel. Tests save these
+              preferences.
             </p>
             <div className="row">
-              {test("email")}
-              {test("telegram")}
+              {(demo || process.env.NEXT_PUBLIC_EMAIL_ENABLED === "true") &&
+                test("email")}
+              {(demo || process.env.NEXT_PUBLIC_TELEGRAM_ENABLED === "true") &&
+                test("telegram")}
               {test("discord")}
             </div>
             <h3>Quiet hours · UTC</h3>

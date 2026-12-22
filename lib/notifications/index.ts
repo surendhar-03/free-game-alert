@@ -82,13 +82,14 @@ export async function run(job: string) {
         : [];
       for (const g of games) {
         if (
-          prefs.region !== g.region ||
-          prefs.currency !== g.currency ||
           (pricing
             ? !targets.some((t) => hit(t, g))
             : !digest && g.deal_type !== "free_claim") ||
           !prefs.platforms.includes(g.platform) ||
           claims.some((c) => c.game_id === g.game_id) ||
+          batch.some(
+            ({ g: b }) => b.game_id === g.game_id && b.platform === g.platform,
+          ) ||
           (expiry &&
             !(g.ends_at && Date.parse(g.ends_at) <= Date.now() + windowMs))
         )

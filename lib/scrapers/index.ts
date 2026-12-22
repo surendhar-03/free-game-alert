@@ -101,7 +101,7 @@ export async function sync(free: boolean) {
   const feeds = free
     ? [epicFree("IN"), epicFree("US")]
     : [steam("IN"), steam("US"), gog];
-  const enabled = process.env.DIRECT_FEEDS?.split(",") || [];
+  const enabled = (process.env.DIRECT_FEEDS ?? "steam,epic,gog").split(",");
   const results = [];
   // Serialize publication to resolve cross-source matches against the previous snapshot.
   for (const feed of feeds.filter((f) => enabled.includes(f.source))) {

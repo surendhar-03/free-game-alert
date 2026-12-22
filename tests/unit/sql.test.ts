@@ -13,11 +13,14 @@ it("applies migrations, restricts owner access, rejects forged clicks and dedupl
       id = crypto.randomUUID(),
       c = crypto.randomUUID();
     await db.exec(
-      `insert into auth.users values('${u}'),('${v}');insert into user_settings(user_id) values('${u}'),('${v}');set test.uid='${u}';set role authenticated;`,
+      `insert into auth.users values('${u}'),('${v}');insert into user_settings(user_id) values('${u}'),('${v}');insert into profiles(user_id) select id from auth.users;set test.uid='${u}';set role authenticated;`,
     );
     expect((await db.query("select * from user_settings")).rows).toHaveLength(
       1,
     );
+    expect((await db.query("select user_id from profiles")).rows).toEqual([
+      { user_id: u },
+    ]);
     await db.exec("reset role");
     const rows = [
       {

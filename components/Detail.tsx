@@ -16,13 +16,11 @@ import {
   type Offer,
   type Shop,
 } from "@/lib/catalog";
-import { useMarket } from "./Collection";
+import { Signed } from "./Shell";
+import { useContext } from "react";
 export default function Detail({ slug }: { slug: string }) {
-  const m = useMarket(),
-    client = useQueryClient();
   const q = useData<{ game: Product; offers: Offer[]; lows: Low[] }>(
-    "games/" + slug + m.params,
-    m.ready,
+    "games/" + slug,
   );
   const [clock, set] = useState(0);
   useEffect(() => {
@@ -38,9 +36,55 @@ export default function Detail({ slug }: { slug: string }) {
     );
   if (!q.data) return <div className="skeleton" />;
   const { game, lows } = q.data;
-  const offers = compare(q.data.offers, game.id, m.region, m.currency).filter(
-    (o) => !clock || current(o, clock),
+  const offers = q.data.offers.filter((o) => !clock || current(o, clock));
+  const groups = Array.from(
+    new Map(offers.map((o) => [o.currency + o.region, o])).values(),
   );
+  if (!groups.length)
+    return (
+      <article>
+        <h1>{game.title}</h1>
+        <p>No current offers.</p>
+        <Link href="/deals">Browse deals</Link>
+      </article>
+    );
+  return (
+    <>
+      <Link className="more" href="/deals">
+        ← All deals
+      </Link>
+      {groups.map(({ region, currency }) => (
+        <MarketGroup
+          key={region + currency}
+          region={region}
+          currency={currency}
+          game={game}
+          lows={lows.filter(
+            (l) => l.currency === currency && l.region === region,
+          )}
+          rows={offers}
+        />
+      ))}
+    </>
+  );
+}
+function MarketGroup({
+  game,
+  lows,
+  region,
+  currency,
+  rows,
+}: {
+  game: Product;
+  lows: Low[];
+  region: string;
+  currency: string;
+  rows: Offer[];
+}) {
+  const m = { region, currency, signed: useContext(Signed) },
+    client = useQueryClient();
+
+  const offers = compare(rows, game.id, region, currency);
   const [first, second] = offers;
   async function save(form: FormData) {
     const target_price = form.get("target") ? Number(form.get("target")) : null,
@@ -65,11 +109,8 @@ export default function Detail({ slug }: { slug: string }) {
   }
   return (
     <>
-      <Link className="more" href="/deals">
-        ← All deals
-      </Link>
-      <section className="detail">
-        <motion.div className="cover" layoutId={"art-" + game.id}>
+      <section className="detail" id={currency}>
+        <motion.div className="cover" layoutId={"art-" + game.id + region}>
           <Image src={game.image_url || "/hero.webp"} alt="" unoptimized fill />
         </motion.div>
         <div>

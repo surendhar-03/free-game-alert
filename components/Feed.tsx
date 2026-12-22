@@ -6,7 +6,8 @@ import Link from "next/link";
 import { ArrowRight, BellRing, Clock3, Search } from "lucide-react";
 import { Story, Counter, SymbolArt } from "./Effects";
 import { Button } from "./ui/button";
-import { useMarket } from "./Collection";
+import { Signed } from "./Shell";
+import { useContext } from "react";
 import { useData, money } from "@/lib/client";
 import { demo, stores, left, windowMs } from "@/lib/core";
 import { current, type Offer, type Shop } from "@/lib/catalog";
@@ -20,7 +21,7 @@ export default function Feed({
   home?: boolean;
   shop?: Shop;
 }) {
-  const { signed, region, currency, params, ready } = useMarket();
+  const signed = useContext(Signed);
   const path = usePathname();
   const Heading = home ? "h2" : "h1";
   const Title = home ? "h3" : "h2";
@@ -38,7 +39,7 @@ export default function Feed({
     const timer = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const query = useData<Offer[]>("deals" + params, ready);
+  const query = useData<Offer[]>("deals");
   const all = (query.data || []).filter((o) => !now || current(o, now));
   const genres = [...new Set(all.flatMap((o) => o.game.genres))];
   const filtered = all.filter(
@@ -53,12 +54,16 @@ export default function Feed({
       o.discount_percent >= Number(cut),
   );
   const best = new Map<string, Offer>();
-  for (const o of filtered)
-    if (!best.has(o.game_id) || best.get(o.game_id)!.sale_price > o.sale_price)
-      best.set(o.game_id, o);
+  for (const o of filtered) {
+    const key = [o.game_id, o.currency, o.region].join("/");
+    if (!best.has(key) || best.get(key)!.sale_price > o.sale_price)
+      best.set(key, o);
+  }
   const shown = [...best.values()].sort((a, b) =>
     sort === "Lowest price"
-      ? a.sale_price - b.sale_price
+      ? a.currency.localeCompare(b.currency) ||
+        a.region.localeCompare(b.region) ||
+        a.sale_price - b.sale_price
       : sort === "Best discount"
         ? b.discount_percent - a.discount_percent
         : sort === "Ending soonest"
@@ -96,13 +101,10 @@ export default function Feed({
             </p>
             <div className="row">
               <Button asChild>
-                <Link href={signed ? "/onboarding" : "/login"}>
+                <Link href={signed ? "/settings" : "/login"}>
                   <BellRing /> Set up alerts
                 </Link>
               </Button>
-              <Link className="more" href="#how">
-                How it works <ArrowRight />
-              </Link>
             </div>
           </div>
         </section>
@@ -111,7 +113,7 @@ export default function Feed({
       <div className="heading row">
         <Heading className="dealtitle">
           {home
-            ? "Featured deals"
+            ? "Current deals"
             : shop
               ? stores[shop] + " deals"
               : "All deals"}
@@ -130,9 +132,7 @@ export default function Feed({
           <Counter value={all.filter((o) => o.sale_price > 0).length} />{" "}
           Discounts today
         </span>
-        <span>
-          {region} · {currency}
-        </span>
+
         {demo && <span>Demo · Sample prices only</span>}
       </div>
       {!home && (
@@ -201,7 +201,7 @@ export default function Feed({
             type="number"
             min="0"
             step=".01"
-            placeholder={"Max " + currency}
+            placeholder="Max price"
             value={cap}
             onChange={(e) => price(e.target.value)}
           />
@@ -235,18 +235,24 @@ export default function Feed({
       ) : !shown.length ? (
         <section className="panel" role="status">
           <SymbolArt />
-          No games match your filters in {region} / {currency}.{" "}
-          {demo && "Demo offers use US / USD."}
+          {all.length
+            ? "No games match these filters."
+            : "No current offers available. Check back soon."}
         </section>
       ) : (
         <div className="gridCards">
           <AnimatePresence>
-            {shown.slice(0, home ? 3 : undefined).map((o, index) => {
+            {shown.slice(0, home ? 9 : undefined).map((o, index) => {
               const other = all
                 .filter(
-                  (x) => x.game_id === o.game_id && x.platform !== o.platform,
+                  (x) =>
+                    x.region === o.region &&
+                    x.currency === o.currency &&
+                    x.game_id === o.game_id &&
+                    x.platform !== o.platform,
                 )
                 .sort((a, b) => a.sale_price - b.sale_price);
+              const currency = o.currency;
               const remaining = left(o.ends_at, now);
               return (
                 <Card
@@ -275,10 +281,13 @@ export default function Feed({
                     }
                   }}
                   className={"card " + (remaining < windowMs ? "urgent" : "")}
-                  key={o.game_id}
-                  href={"/game/" + o.game.slug}
+                  key={o.id}
+                  href={"/game/" + o.game.slug + "#" + o.currency}
                 >
-                  <motion.div layoutId={"art-" + o.game_id} className="cover">
+                  <motion.div
+                    layoutId={"art-" + o.game_id + o.region}
+                    className="cover"
+                  >
                     <Image
                       fill
                       unoptimized
@@ -292,7 +301,9 @@ export default function Feed({
                       : "Free to keep"}
                   </span>
                   <div className="info">
-                    <small>{stores[o.platform]}</small>
+                    <small>
+                      {stores[o.platform]} · {o.currency}
+                    </small>
                     <Title className="gameName">{o.game.title}</Title>
                     <div className="row">
                       <span className="timer">
@@ -346,33 +357,6 @@ export default function Feed({
               ))}
             </div>
           </div>
-          <section id="how">
-            <h2>How it works</h2>
-            <div className="gridCards">
-              {[
-                "Pick your stores",
-                "Choose your alerts",
-                "Compare and claim",
-              ].map((t, i) => (
-                <article key={t}>
-                  <small>0{i + 1}</small>
-                  <h3>{t}</h3>
-                  <p>
-                    {
-                      [
-                        "Select your region and the platforms you use.",
-                        "Get a message by email, push, Discord or Telegram.",
-                        "Open a store and confirm your claim or purchase when you return.",
-                      ][i]
-                    }
-                  </p>
-                </article>
-              ))}
-            </div>
-            <Link className="primary" href="/onboarding">
-              Set up alerts <ArrowRight />
-            </Link>
-          </section>
         </>
       )}
     </>

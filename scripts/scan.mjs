@@ -3,6 +3,8 @@ import { parseEnv } from "node:util";
 const env = existsSync(".env.local")
   ? parseEnv(readFileSync(".env.local", "utf8"))
   : process.env;
+if (existsSync(".env.production.local"))
+  Object.assign(env, parseEnv(readFileSync(".env.production.local", "utf8")));
 const keys = [
   "SUPABASE_SERVICE_ROLE_KEY",
   "VAPID_PRIVATE_KEY",

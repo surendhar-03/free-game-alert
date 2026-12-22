@@ -2,7 +2,7 @@
 
 Compare PC game sales, find free-to-keep offers and set price targets. All checkouts happen directly at the store.
 
-[Local demo](http://127.0.0.1:3000) · [Architecture case study](docs/CASE-STUDY.md) · [Mobile screenshot](docs/mobile.png)
+[Public launch](LAUNCH.md) · [Local app](http://localhost:3000) · [Architecture case study](docs/CASE-STUDY.md) · [Mobile screenshot](docs/mobile.png)
 
 ![FreeGameAlert desktop](docs/home.png)
 
@@ -61,15 +61,15 @@ The feed supports platform, price, discount, genre, text, expiry and sorting fil
 | EMAIL_FROM                    | Verified sender                                                                                             |
 | TELEGRAM_BOT_TOKEN            | Server Telegram token                                                                                       |
 | CRON_SECRET                   | Use at least 32 random bytes, for example openssl rand -hex 32                                              |
-| DIRECT_FEEDS                  | Optional comma-separated cleared sources, empty by default                                                  |
+| DIRECT_FEEDS                  | Defaults to steam,epic,gog. An explicit empty value disables sync.                                          |
 | ADMIN_USER_ID                 | Optional authenticated user's UUID for /admin. Server checks this before reading logs with the service role |
 | ITAD_API_KEY                  | Reserved for future endpoint verification only, no active integration                                       |
 
 ## Deployment and schedules
 
-1. Push only the tracked project to your own private repository after reviewing tracked files. Import the repository in Vercel, framework Next.js, root directory dot, Node 22, default npm build. For a demo use NEXT_PUBLIC_DEMO=true, your canonical origin, and use vercel.demo.json as vercel.json in a separate deployment branch. No production secrets are needed for a demo.
-2. For live hosting set all variables in the intended Vercel environment, set NEXT_PUBLIC_DEMO=false, update Supabase redirect URLs and rebuild. Use separate credentials for previews. Never expose service secrets under NEXT_PUBLIC names.
-3. On a plan with hourly cron support keep vercel.json. For Hobby remove its crons block before deploying and use an external scheduler such as cron-job.org. Configure HTTPS GET requests in UTC with the private header `Authorization: Bearer <CRON_SECRET>`. Never put the secret in a URL. Use only one scheduler.
+1. Follow [Public launch](LAUNCH.md) to publish from the configured computer.
+2. Use Supabase Vault and lib/db/schedule.sql for the first three jobs below.
+3. Vercel handles daily and weekly jobs. Keep the bearer secret out of URLs.
 4. Verify health, run sync-free and sync-deals, inspect scraper_runs and server logs, then run it twice to check duplicate protection. Check the deployed sign-in, device, claim and library flow before sharing the URL.
 
 | Path                       | UTC expression | Work                                     |
@@ -93,7 +93,7 @@ The feed supports platform, price, discount, genre, text, expiry and sorting fil
 
 ## Feed clearance and coverage
 
-Leave DIRECT_FEEDS empty until permission, rate limits and artwork usage are confirmed. Enable only approved names, for example steam,gog,epic. Each source has a saved real fixture in tests/fixtures. Feed URLs are in lib/scrapers/adapters.ts. Review scraper_runs in /admin. No rows are fetched for disabled feeds.
+Steam, Epic and GOG are enabled by default. Each source has a saved real fixture in tests/fixtures. Feed URLs are in lib/scrapers/adapters.ts. Review scraper_runs in /admin. No rows are fetched for disabled feeds.
 
 | Source                                             | Coverage and limitations                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

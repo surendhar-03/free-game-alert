@@ -40,10 +40,10 @@ export async function market(req: Request, path: string) {
     get &&
     (path === "deals" || path === "games" || /^games\/[^/]+$/.test(path))
   ) {
-    const region = regions.parse(q.get("region") || (demo ? "US" : "IN")),
-      currency = settings.shape.currency.parse(
-        q.get("currency") || (region === "US" ? "USD" : "INR"),
-      );
+    const region = q.has("region") ? regions.parse(q.get("region")) : null,
+      currency = q.has("currency")
+        ? settings.shape.currency.parse(q.get("currency"))
+        : null;
     const platform = q.has("platform")
       ? platforms.parse(q.get("platform"))
       : null;
@@ -55,17 +55,12 @@ export async function market(req: Request, path: string) {
       : null;
     const raw = demo
       ? samples
-      : ((
-          await active()
-            .eq("region", region)
-            .eq("currency", currency)
-            .throwOnError()
-        ).data as unknown as Offer[]);
+      : ((await active().throwOnError()).data as unknown as Offer[]);
     const offers = raw.filter(
       (o) =>
         current(o, Date.now()) &&
-        o.region === region &&
-        o.currency === currency &&
+        (!region || o.region === region) &&
+        (!currency || o.currency === currency) &&
         (!platform || o.platform === platform) &&
         (!slug || o.game.slug === slug),
     );
@@ -89,7 +84,7 @@ export async function market(req: Request, path: string) {
           await admin()
             .from("price_lows")
             .select("*")
-            .match({ game_id: game.id, region, currency })
+            .eq("game_id", game.id)
             .throwOnError()
         ).data;
     return json({ game, offers, lows });

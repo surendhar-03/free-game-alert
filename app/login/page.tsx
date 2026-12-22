@@ -23,7 +23,7 @@ export default function Login() {
   }
   return (
     <section className="panel">
-      <h1>{demo ? "Explore the demo" : "Sign in"}</h1>
+      <h1>{demo ? "Explore the demo" : "Sign in or create an account"}</h1>
       {demo ? (
         <>
           <p>
@@ -36,6 +36,10 @@ export default function Login() {
         </>
       ) : (
         <>
+          <p>
+            New here? Your first sign-in creates your account and opens a quick
+            guide.
+          </p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -48,7 +52,9 @@ export default function Login() {
             </label>
             <button className="primary">Send magic link</button>
           </form>
-          <button onClick={() => login()}>Continue with Google</button>
+          {process.env.NEXT_PUBLIC_GOOGLE_ENABLED === "true" && (
+            <button onClick={() => login()}>Continue with Google</button>
+          )}
         </>
       )}
     </section>

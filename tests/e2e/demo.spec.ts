@@ -11,11 +11,14 @@ test("reviewer sign-in and onboarding", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByLabel("Weekly digest")).toBeChecked();
   await expect(page.getByLabel("Steam")).not.toBeChecked();
-  await page.getByLabel("Region").selectOption("IN");
+  await expect(page.getByLabel("Region")).toHaveCount(0);
+  await page.getByLabel("Steam").check();
   await page.getByText("Save settings").click();
   await expect(page.getByText("Preferences saved")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Region")).toHaveValue("IN");
+  await expect(page.getByLabel("Steam")).toBeChecked();
+  await page.goto("/");
+  await expect(page.getByText("How it works")).toHaveCount(0);
 });
 test.describe("store visit", () => {
   test("store comparison, watch, trusted redirect and confirmed purchase", async ({

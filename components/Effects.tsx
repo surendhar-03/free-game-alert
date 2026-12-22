@@ -85,19 +85,6 @@ export function Story() {
           ease: "none",
           scrollTrigger: { start: 0, end: "max", scrub: true },
         });
-        if (innerWidth > 980)
-          gsap.from("#how article", {
-            y: 32,
-            opacity: 0.45,
-            stagger: 0.3,
-            scrollTrigger: {
-              trigger: "#how",
-              start: "top 30%",
-              end: "+=300",
-              pin: true,
-              scrub: true,
-            },
-          });
       });
       dispose = () => {
         ctx.revert();
