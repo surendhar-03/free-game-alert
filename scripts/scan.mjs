@@ -9,6 +9,8 @@ const keys = [
   "RESEND_API_KEY",
   "CRON_SECRET",
   "TELEGRAM_BOT_TOKEN",
+  "ITAD_API_KEY",
+  "ADMIN_USER_ID",
 ];
 const files = readdirSync(".next/static", { recursive: true }).filter((s) =>
   /\.(js|map|css)$/.test(s),

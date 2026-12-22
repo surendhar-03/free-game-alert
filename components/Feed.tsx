@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BellRing, Clock3, Search } from "lucide-react";
@@ -11,6 +12,7 @@ import { demo, stores, left, windowMs } from "@/lib/core";
 import { current, type Offer, type Shop } from "@/lib/catalog";
 import { countdown } from "@/lib/time";
 import { usePathname } from "next/navigation";
+const Card = motion.create(Link);
 export default function Feed({
   home = false,
   shop,
@@ -20,6 +22,8 @@ export default function Feed({
 }) {
   const { signed, region, currency, params, ready } = useMarket();
   const path = usePathname();
+  const Heading = home ? "h2" : "h1";
+  const Title = home ? "h3" : "h2";
   const [kind, choose] = useState(
       path === "/games" ? "Free to keep" : "All deals",
     ),
@@ -105,13 +109,13 @@ export default function Feed({
       )}
 
       <div className="heading row">
-        <h1 className="dealtitle">
+        <Heading className="dealtitle">
           {home
             ? "Featured deals"
             : shop
               ? stores[shop] + " deals"
               : "All deals"}
-        </h1>
+        </Heading>
         {home && (
           <Link className="more" href="/deals">
             View all deals <ArrowRight />
@@ -142,6 +146,9 @@ export default function Feed({
               aria-current={shop === k ? "page" : undefined}
               key={k}
             >
+              {shop === k && (
+                <motion.span className="storeLine" layoutId="store-line" />
+              )}
               {v}
             </Link>
           ))}
@@ -233,62 +240,94 @@ export default function Feed({
         </section>
       ) : (
         <div className="gridCards">
-          {shown.slice(0, home ? 3 : undefined).map((o) => {
-            const other = all
-              .filter(
-                (x) => x.game_id === o.game_id && x.platform !== o.platform,
-              )
-              .sort((a, b) => a.sale_price - b.sale_price);
-            const remaining = left(o.ends_at, now);
-            return (
-              <Link
-                className={"card " + (remaining < windowMs ? "urgent" : "")}
-                key={o.game_id}
-                href={"/game/" + o.game.slug}
-              >
-                <div className="cover">
-                  <Image
-                    fill
-                    unoptimized
-                    src={o.game.image_url || "/hero.webp"}
-                    alt=""
-                  />
-                </div>
-                <span className="badge">
-                  {o.sale_price
-                    ? "−" + o.discount_percent + "%"
-                    : "Free to keep"}
-                </span>
-                <div className="info">
-                  <small>{stores[o.platform]}</small>
-                  <h3>{o.game.title}</h3>
-                  <div className="row">
-                    <span className="timer">
-                      <Clock3 />
-                      {countdown(remaining)}
-                    </span>
-                    {o.normal_price !== null && (
-                      <s>{money(o.normal_price, currency)}</s>
-                    )}
-                    <strong>
-                      {o.sale_price ? money(o.sale_price, currency) : "Free"}
-                    </strong>
+          <AnimatePresence>
+            {shown.slice(0, home ? 3 : undefined).map((o, index) => {
+              const other = all
+                .filter(
+                  (x) => x.game_id === o.game_id && x.platform !== o.platform,
+                )
+                .sort((a, b) => a.sale_price - b.sale_price);
+              const remaining = left(o.ends_at, now);
+              return (
+                <Card
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  whileHover={{ y: -4 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={{
+                    duration: 0.16,
+                    delay: Math.min(index, 4) * 0.025,
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.pointerType === "mouse") {
+                      const el = e.currentTarget,
+                        r = el.getBoundingClientRect();
+                      el.style.setProperty(
+                        "--glow",
+                        "translate(" +
+                          (e.clientX - r.left - 110) +
+                          "px," +
+                          (e.clientY - r.top - 110) +
+                          "px)",
+                      );
+                    }
+                  }}
+                  className={"card " + (remaining < windowMs ? "urgent" : "")}
+                  key={o.game_id}
+                  href={"/game/" + o.game.slug}
+                >
+                  <motion.div layoutId={"art-" + o.game_id} className="cover">
+                    <Image
+                      fill
+                      unoptimized
+                      src={o.game.image_url || "/hero.webp"}
+                      alt=""
+                    />
+                  </motion.div>
+                  <span className="badge">
+                    {o.sale_price
+                      ? "−" + o.discount_percent + "%"
+                      : "Free to keep"}
+                  </span>
+                  <div className="info">
+                    <small>{stores[o.platform]}</small>
+                    <Title className="gameName">{o.game.title}</Title>
+                    <div className="row">
+                      <span className="timer">
+                        <Clock3 />
+                        <motion.span
+                          key={countdown(remaining)}
+                          initial={{ opacity: 0.75 }}
+                          animate={{ opacity: 1 }}
+                        >
+                          {countdown(remaining)}
+                        </motion.span>
+                      </span>
+                      {o.normal_price !== null && (
+                        <s>{money(o.normal_price, currency)}</s>
+                      )}
+                      <strong>
+                        {o.sale_price ? money(o.sale_price, currency) : "Free"}
+                      </strong>
+                    </div>
+                    <p className="hint">
+                      {other.length
+                        ? "Also on " +
+                          other.length +
+                          " other " +
+                          (other.length === 1 ? "store" : "stores") +
+                          " from " +
+                          money(other[0].sale_price, currency) +
+                          " →"
+                        : "View deal →"}
+                    </p>
                   </div>
-                  <p className="hint">
-                    {other.length
-                      ? "Also on " +
-                        other.length +
-                        " other " +
-                        (other.length === 1 ? "store" : "stores") +
-                        " from " +
-                        money(other[0].sale_price, currency) +
-                        " →"
-                      : "View deal →"}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
+                </Card>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
       {home && (

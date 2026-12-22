@@ -80,3 +80,28 @@ it("applies migrations, restricts owner access, rejects forged clicks and dedupl
     await db.close();
   }
 }, 60000);
+
+it("preserves v1 preferences without treating old claims as confirmed", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(
+      "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select null::uuid$$;",
+    );
+    await db.exec(readFileSync("tests/fixtures/v1.sql", "utf8"));
+    await db.exec(
+      "insert into auth.users values(gen_random_uuid());insert into user_settings(user_id,region) select id,'US' from auth.users;insert into free_games(title,platform,region,store_url,free_start) values('Old','steam','US','https://store.steampowered.com/app/1',now());insert into claimed_games(user_id,game_id) select u.id,g.id from auth.users u cross join free_games g",
+    );
+    await db.exec(readFileSync("lib/db/schema.sql", "utf8"));
+    expect((await db.query("select currency from user_settings")).rows).toEqual(
+      [{ currency: "USD" }],
+    );
+    expect((await db.query("select * from claimed_games")).rows).toHaveLength(
+      1,
+    );
+    expect((await db.query("select * from library_items")).rows).toHaveLength(
+      0,
+    );
+  } finally {
+    await db.close();
+  }
+}, 60000);

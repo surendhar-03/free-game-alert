@@ -902,3 +902,62 @@ td a:not(.primary) {
     font-size: 21px;
   }
 }
+
+.shoplinks a {
+  position: relative;
+}
+.storeLine {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 9px;
+}
+.winner {
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+}
+.tableWrap:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.card:focus-visible {
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .stats {
+    gap: 8px 12px;
+  }
+  .stats > span:last-child {
+    font-size: 11px;
+  }
+  .pitch .row {
+    gap: 12px;
+  }
+  .price {
+    flex-wrap: wrap;
+  }
+  .timer {
+    min-width: 95px;
+  }
+  .info {
+    padding: 16px;
+  }
+  .info .row {
+    gap: 7px;
+  }
+  .filters {
+    gap: 5px;
+  }
+  .tools > input {
+    min-width: 0;
+    flex: 1;
+  }
+  .tools label:has(input[type="number"]) {
+    width: 100%;
+  }
+}
+.info .gameName {
+  font-size: 24px;
+  margin: 5px 0 18px;
+}

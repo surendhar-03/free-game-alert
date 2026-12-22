@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Link from "next/link";
+import { motion } from "motion/react";
 import Image from "next/image";
 import { ArrowUpRight, Eye } from "lucide-react";
 import { api, money, useData } from "@/lib/client";
@@ -68,9 +69,9 @@ export default function Detail({ slug }: { slug: string }) {
         ← All deals
       </Link>
       <section className="detail">
-        <div className="cover">
+        <motion.div className="cover" layoutId={"art-" + game.id}>
           <Image src={game.image_url || "/hero.webp"} alt="" unoptimized fill />
-        </div>
+        </motion.div>
         <div>
           <small>
             {m.region} · {m.currency} {demo ? "· Sample prices" : ""}
@@ -80,7 +81,13 @@ export default function Detail({ slug }: { slug: string }) {
           {first && (
             <h2>
               {money(first.sale_price, m.currency)}{" "}
-              <span className="count">Best price</span>
+              <motion.span
+                initial={{ scale: 0.86, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="count"
+              >
+                Best price
+              </motion.span>
             </h2>
           )}
           {second && (
@@ -128,12 +135,21 @@ export default function Detail({ slug }: { slug: string }) {
               {offers.map((o) => {
                 const low = lows.find((l) => l.shop === o.platform);
                 return (
-                  <tr key={o.id}>
+                  <tr
+                    key={o.id}
+                    className={
+                      o.sale_price === first.sale_price ? "winner" : ""
+                    }
+                  >
                     <td>{stores[o.platform]}</td>
                     <td>
-                      <strong>
+                      <motion.strong
+                        key={o.sale_price}
+                        initial={{ opacity: 0.4 }}
+                        animate={{ opacity: 1 }}
+                      >
                         {money(o.sale_price, o.currency)} {o.currency}
-                      </strong>
+                      </motion.strong>
                       {o.normal_price !== null && (
                         <s>{money(o.normal_price, o.currency)}</s>
                       )}

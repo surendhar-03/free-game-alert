@@ -1,11 +1,19 @@
-# One offer, four delivery channels
+# FreeGameAlert · Comparing PC deals without confusing editions
 
-A giveaway can disappear while a player is deciding whether to claim it. FreeGameAlert records the advertised deadline when one exists. If the source offers no deadline, the listing shows that uncertainty and skips calendar creation.
+A low price is useful only if it refers to the game the player wants. A base game, a soundtrack and a deluxe edition can share most of their title. A price in another country may apply to none of them.
 
-The hardest failure happens when two workers see the same game at once. Checking for an existing notification before sending leaves a race. Each worker instead attempts a unique insert for the user, game and event. Only the winner sends. Digest events include the week. An expiry reminder is distinct from the original announcement.
+## Separating identity from inventory
 
-Postgres enforces ownership. The server verifies the session for every private action and looks up the email from Auth. Each provider runs independently. A failed push subscription can be pruned without losing email delivery.
+I separated canonical games from temporary offers. Store jobs validate source responses before publishing one market at a time. A transaction retires disappeared offers and records observed lows. If a request fails, existing rows survive until the freshness window closes. The detail view ranks active listings in one currency and region.
 
-I traded automatic retries for at-most-once reservations. A worker crash can strand a reservation. Next I would track provider acknowledgements in a durable outbox, add bounded retries with provider idempotency keys, and measure how many alerts arrive before expiry.
+My matcher prefers Steam and IsThereAnyDeal IDs, checks edition compatibility and uses normalized title matching only for unambiguous base-game candidates. A mismatch can create a second row for review. That costs some comparisons but prevents a cheaper edition from winning by mistake. Same-name releases without IDs remain a limitation.
 
-The local walkthrough exercises filtering, onboarding, saved games, alert history and offline recovery. Production delivery still needs a connected staging run.
+## What a store visit proves
+
+The server records the offer and displayed price before redirecting to an allowlisted product URL. It cannot inspect the checkout. When the player returns, they can confirm or dismiss the visit. A database transaction consumes the click once. The resulting library entry says “Marked by you.” Savings are estimates based on the price snapshot.
+
+## Reliability
+
+Unique user, offer and event constraints prevent concurrent jobs from repeating a notification. Independent provider promises isolate errors. A crash after reservation can lose an alert, so my next step would be a durable outbox with provider acknowledgements.
+
+I exercised the schema in embedded PostgreSQL and checked the UI in Chromium. The demo isolates external checkout and does not use real provider credentials. The remaining deployment work is to clear the unofficial feeds, verify managed Supabase sessions and run a delivery exercise with all four providers.

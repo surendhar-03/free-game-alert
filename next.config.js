@@ -14,6 +14,11 @@ if (process.env.NEXT_PUBLIC_DEMO !== "true") {
       RESEND_API_KEY: key.refine((s) => !s.includes("your_")),
       EMAIL_FROM: key,
       TELEGRAM_BOT_TOKEN: key,
+      ADMIN_USER_ID: z.union([z.literal(""), z.uuid()]).optional(),
+      DIRECT_FEEDS: z
+        .string()
+        .regex(/^(?:(?:epic|steam|gog)(?:,(?:epic|steam|gog))*)?$/)
+        .optional(),
     })
     .safeParse(process.env);
   if (!config.success)

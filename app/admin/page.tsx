@@ -1,19 +1,18 @@
 "use client";
 import { useData } from "@/lib/client";
 export default function Admin() {
-  const q =
-    useData<
-      {
-        id: string;
-        started_at: string;
-        source: string;
-        region: string;
-        status: string;
-        offers_found: number;
-        duration_ms: number;
-        error: string;
-      }[]
-    >("admin");
+  const q = useData<
+    {
+      id: string;
+      started_at: string;
+      source: string;
+      region: string;
+      status: string;
+      offers_found: number;
+      duration_ms: number;
+      error: string;
+    }[]
+  >("admin");
   return (
     <section className="panel">
       <h1>Source health</h1>

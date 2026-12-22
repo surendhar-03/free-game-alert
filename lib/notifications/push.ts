@@ -31,7 +31,7 @@ export const push: Delivery = async ({ user, text, subject }) => {
           JSON.stringify({
             title: subject,
             body: text.slice(0, 300),
-            url: "/games",
+            url: "/deals",
           }),
           {
             timeout: 8000,

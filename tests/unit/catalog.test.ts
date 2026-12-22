@@ -66,3 +66,53 @@ it("does not publish intermediary links", () => {
   ])
     expect(direct("steam", u)).toBe(false);
 });
+
+import { compare, current, hit } from "../../lib/catalog";
+import { samples } from "../../lib/demo";
+it("sorts only the same game in the same region and currency", () => {
+  const offer = samples[1];
+  const rows = compare(
+    [...samples, { ...offer, region: "IN" }, { ...offer, currency: "INR" }],
+    offer.game_id,
+    "US",
+    "USD",
+  );
+  expect(rows.map((r) => r.sale_price)).toEqual([38.99, 44.99]);
+  expect(
+    hit(
+      {
+        game_id: offer.game_id,
+        region: "US",
+        currency: "USD",
+        target_price: 40,
+        min_discount: 30,
+        platforms: ["gog"],
+      },
+      offer,
+    ),
+  ).toBe(true);
+  expect(
+    hit(
+      {
+        game_id: offer.game_id,
+        region: "US",
+        currency: "INR",
+        target_price: 40,
+        min_discount: 30,
+        platforms: ["gog"],
+      },
+      offer,
+    ),
+  ).toBe(false);
+});
+it("expires missing snapshots and real deadlines", () => {
+  const o = {
+    ...samples[1],
+    source: "gog",
+    last_seen_at: new Date(now).toISOString(),
+  };
+  expect(current(o, now)).toBe(true);
+  expect(current(o, now + 5 * 3600000)).toBe(false);
+  expect(current({ ...o, ends_at: o.last_seen_at }, now)).toBe(false);
+  expect(current({ ...o, is_active: false }, now)).toBe(false);
+});

@@ -27,8 +27,8 @@ export default function Login() {
       {demo ? (
         <>
           <p>
-            No account required. Try onboarding, save games and explore alerts
-            locally.
+            No account required. Try onboarding, compare deals and explore
+            alerts locally.
           </p>
           <Link className="primary" href="/onboarding">
             Enter demo

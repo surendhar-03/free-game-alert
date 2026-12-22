@@ -95,6 +95,7 @@ export async function market(req: Request, path: string) {
     return json({ game, offers, lows });
   }
   if (get && path.startsWith("go/")) {
+    if (q.size) return denied(400);
     const id = z.uuid().parse(path.slice(3));
     const o: Offer = demo
       ? samples.find((s) => s.id === id)

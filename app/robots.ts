@@ -5,6 +5,9 @@ export default function robots() {
       allow: "/",
       disallow: [
         "/api/",
+        "/go/",
+        "/admin",
+        "/watchlist",
         "/settings",
         "/notifications",
         "/library",

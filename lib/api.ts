@@ -26,7 +26,10 @@ export async function api(req: Request) {
     if (
       !get &&
       req.headers.has("origin") &&
-      req.headers.get("origin") !== origin
+      req.headers.get("origin") !==
+        (demo
+          ? new URL(origin).protocol + "//" + req.headers.get("host")
+          : new URL(process.env.NEXT_PUBLIC_APP_URL!).origin)
     )
       return fail(403);
     const now = Math.floor(Date.now() / 60000);

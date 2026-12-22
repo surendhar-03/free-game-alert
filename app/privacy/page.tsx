@@ -5,7 +5,9 @@ export default function Page() {
       <p>
         Sign-in uses essential Supabase cookies. Your email, settings, library,
         alert history, device tokens and optional destinations are stored for
-        delivery. Demo preferences stay in local storage.
+        delivery. We store your watchlist, outbound clicks, session identifier,
+        price and confirmation time. The demo uses local storage and seven-day
+        cookies for the latest click and library. Reset them in Settings.
       </p>
       <p>
         Delivery providers receive the address or token and message needed to

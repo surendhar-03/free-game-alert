@@ -1,7 +1,7 @@
 {
   "name": "FreeGameAlert",
   "short_name": "FreeGames",
-  "description": "Get notified when free games drop on Epic, Steam and GOG.",
+  "description": "Find PC game deals and giveaways on Epic, Steam and GOG.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f9fafb",
