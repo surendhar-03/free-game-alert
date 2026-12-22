@@ -1,33 +1,12 @@
-import { createClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
-
-export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
-  const code = searchParams.get('code')
-  const next = searchParams.get('next') ?? '/'
-
-  if (code) {
-    const cookieStore = cookies()
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll: () => cookieStore.getAll(),
-          setAll: (cookiesToSet) => {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          },
-        },
-      }
-    )
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error) {
-      return NextResponse.redirect(`${origin}${next}`)
-    }
-  }
-
-  return NextResponse.redirect(`${origin}/login?error=auth_failed`)
+import {server} from '@/lib/db/server'
+import {NextResponse} from 'next/server'
+export async function GET(req:Request){
+ const code=new URL(req.url).searchParams.get('code')
+ const url=process.env.NEXT_PUBLIC_APP_URL||req.url
+ if(code&&process.env.NEXT_PUBLIC_DEMO!=='true'){
+ const db=await server()
+ const {error}=await db.auth.exchangeCodeForSession(code)
+ if(!error){const {data}=await db.from('user_settings').select('user_id').maybeSingle();return NextResponse.redirect(new URL(data?'/games':'/onboarding',url))}
+ }
+ return NextResponse.redirect(new URL('/login?error=auth',url))
 }

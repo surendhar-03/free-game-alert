@@ -10,3 +10,4 @@ reports/
 test-results/
 playwright-report/
 *.log
+archive/
