@@ -15,3 +15,5 @@ it("distinguishes empty from broken feeds", () => {
   expect(giveaways(gog, "gog")).toEqual([]);
   expect(() => giveaways({}, "gog")).toThrow();
 });
+it("preserves source identifiers", () =>
+  expect(giveaways(steam, "steam")[0].external_id).toBe(String(steam[0].id)));

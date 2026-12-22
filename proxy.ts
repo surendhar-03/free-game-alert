@@ -30,6 +30,8 @@ export const config = {
   matcher: [
     "/settings/:path*",
     "/library/:path*",
+    "/watchlist/:path*",
+    "/admin/:path*",
     "/notifications/:path*",
     "/onboarding/:path*",
   ],

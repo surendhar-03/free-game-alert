@@ -6,6 +6,7 @@ const promo = z.object({
   discountSetting: z.object({ discountPercentage: z.number() }),
 });
 const item = z.object({
+  id: str.min(1),
   title: str,
   description: str.nullish(),
   productSlug: str.nullish(),
@@ -56,6 +57,7 @@ export function epic(input: unknown, region: string, now = Date.now()) {
     return [
       {
         region,
+        external_id: e.id,
         title: e.title,
         description: e.description || "",
         platform: "epic",
@@ -90,6 +92,7 @@ export function giveaways(input: unknown, platform: string, now = Date.now()) {
       z.object({
         title: str,
         type: str,
+        id: z.int(),
         status: str,
         platforms: str,
         image: z.url({ protocol: /^https$/ }),
@@ -117,6 +120,7 @@ export function giveaways(input: unknown, platform: string, now = Date.now()) {
         {
           platform,
           region: "GLOBAL",
+          external_id: String(g.id),
           title: g.title,
           image_url: g.image,
           description: g.description,

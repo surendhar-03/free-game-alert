@@ -9,6 +9,7 @@ export const webhook = z
   .regex(/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/);
 export const settings = z.strictObject({
   region: regions,
+  currency: z.enum(["USD", "INR", "GBP", "CAD", "AUD", "EUR"]),
   platforms: z.array(platforms).max(3),
   email_enabled: z.boolean(),
   push_enabled: z.boolean(),

@@ -5,6 +5,7 @@ export const stores = { epic: "Epic Games", steam: "Steam", gog: "GOG" };
 export const defaults: Prefs = {
   platforms: ["epic", "steam", "gog"],
   region: "IN",
+  currency: "INR",
   email_enabled: false,
   push_enabled: false,
   expiry_reminders: true,

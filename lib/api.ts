@@ -63,7 +63,13 @@ export async function api(req: Request) {
         return fail(401);
       const result = await run(
         z
-          .enum(["check-games", "expiry-reminders", "weekly-digest"])
+          .enum([
+            "sync-free",
+            "sync-deals",
+            "price-alerts",
+            "expiry-reminders",
+            "weekly-digest",
+          ])
           .parse(path.slice(5)),
       );
       return json(result, {

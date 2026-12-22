@@ -6,43 +6,30 @@ import { email } from "./email";
 import { dispatch, type Delivery } from "./types";
 import { admin } from "../db/server";
 import { reserve } from "./reserve";
-import {
-  regions as allowed,
-  settings,
-  channels,
-  windowMs,
-  type Game,
-} from "../model";
-import { refresh } from "../scrapers";
+import { settings, channels, windowMs } from "../model";
+import { current, hit, type Offer, type Target } from "../catalog";
+import { sync } from "../scrapers";
 export const providers = { discord, telegram, push, email };
 export function active() {
-  const now = new Date().toISOString();
   return admin()
-    .from("free_games")
-    .select("*")
-    .gte("last_seen", new Date(Date.now() - 7200000).toISOString())
-    .lte("free_start", now)
-    .or("free_end.is.null,free_end.gt." + now)
-    .order("free_end");
+    .from("offers")
+    .select("*,game:games!inner(*)")
+    .eq("is_active", true)
+    .gt("last_seen_at", new Date(Date.now() - 18000000).toISOString())
+    .order("sale_price");
 }
 export async function run(job: string) {
   const db = admin(),
-    { data: users } = await db.from("user_settings").select("*").throwOnError();
-  const regions = new Set([
-    "IN",
-    ...users
-      .map((u) => u.region as string)
-      .filter((s) => allowed.safeParse(s).success),
-  ]);
-  const runs =
-    job === "check-games"
-      ? await Promise.all([
-          refresh("steam"),
-          refresh("gog"),
-          ...Array.from(regions, (r) => refresh("epic", r)),
-        ])
-      : [];
-  const { data: games } = await active().throwOnError();
+    pricing = job === "price-alerts";
+  const runs = job.startsWith("sync-") ? await sync(job === "sync-free") : [];
+  if (job === "sync-deals") return { runs, failures: 0, sent: 0 };
+  const { data: users } = await db
+    .from("user_settings")
+    .select("*")
+    .throwOnError();
+  const games = (
+    (await active().throwOnError()).data as unknown as Offer[]
+  ).filter((g) => current(g, Date.now()));
   const digest = job === "weekly-digest",
     expiry = job === "expiry-reminders";
   const monday = new Date();
@@ -51,7 +38,9 @@ export async function run(job: string) {
     ? "digest-" + monday.toISOString().slice(0, 10)
     : expiry
       ? "expiry_reminder"
-      : "new_game";
+      : pricing
+        ? "price_target"
+        : "new_game";
   let failures = 0,
     sent = 0;
   for (const row of users) {
@@ -77,18 +66,31 @@ export async function run(job: string) {
       );
       if (!enabled.length) continue;
       const { data: claims } = await db
-        .from("claimed_games")
+        .from("library_items")
         .select("game_id")
         .eq("user_id", user)
         .throwOnError();
-      const batch: { id: string; g: Game }[] = [];
+      const batch: { id: string; g: Offer }[] = [];
+      const targets: Target[] = pricing
+        ? (
+            await db
+              .from("watchlist")
+              .select("*")
+              .eq("user_id", user)
+              .throwOnError()
+          ).data
+        : [];
       for (const g of games) {
         if (
-          !["GLOBAL", prefs.region].includes(g.region) ||
+          prefs.region !== g.region ||
+          prefs.currency !== g.currency ||
+          (pricing
+            ? !targets.some((t) => hit(t, g))
+            : !digest && g.deal_type !== "free_claim") ||
           !prefs.platforms.includes(g.platform) ||
-          claims.some((c) => c.game_id === g.id) ||
+          claims.some((c) => c.game_id === g.game_id) ||
           (expiry &&
-            !(g.free_end && Date.parse(g.free_end) <= Date.now() + windowMs))
+            !(g.ends_at && Date.parse(g.ends_at) <= Date.now() + windowMs))
         )
           continue;
         const id = await reserve(user, g.id, type);
@@ -96,12 +98,23 @@ export async function run(job: string) {
       }
       if (!batch.length) continue;
       const subject = digest
-        ? "Weekly free games"
+        ? "Weekly game deals"
         : expiry
           ? "Ending within 48 hours"
-          : "New free games";
+          : pricing
+            ? "Watchlist target reached"
+            : "New free games";
       const text = batch
-        .map(({ g }) => g.title + " — " + g.store_url)
+        .map(
+          ({ g }) =>
+            g.game.title +
+            " " +
+            g.currency +
+            " " +
+            g.sale_price +
+            " — " +
+            g.store_url,
+        )
         .join("\n");
       const tasks: Record<string, () => Promise<void>> = {};
       for (const c of enabled)
